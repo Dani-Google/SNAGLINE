@@ -190,6 +190,21 @@ def test_security_scoring_accepts_boundary_sensitivities():
     assert res.decision in ("ask", "deny")
 
 
+def test_security_scoring_rejects_bool_thresholds_and_sensitivities():
+    """Bool thresholds silently coerce to 0.0/1.0, misconfiguring the engine
+    (issue #983); reject them the same way config.validate_halt_timeout_s does."""
+    with pytest.raises(ValueError, match="not bool"):
+        SecurityScoringEngine(ask_threshold=True)
+    with pytest.raises(ValueError, match="not bool"):
+        SecurityScoringEngine(deny_threshold=False)
+    with pytest.raises(ValueError, match="not bool"):
+        SecurityScoringEngine(ask_threshold=False, deny_threshold=True)
+    with pytest.raises(ValueError, match="not bool"):
+        SecurityScoringEngine(unknown_tool_sensitivity=True)
+    with pytest.raises(ValueError, match="not bool"):
+        SecurityScoringEngine(tool_sensitivities={"bash": False})
+
+
 def _finding_impact(engine, severity):
     res = engine.evaluate(
         tool_name="Read",
@@ -224,3 +239,13 @@ def test_security_scoring_known_severity_does_not_warn(caplog):
     with caplog.at_level(logging.WARNING, logger="snagline"):
         _finding_impact(engine, "medium")
     assert not caplog.records
+
+
+def test_security_scoring_accepts_integer_thresholds():
+    """Issue #983: integer thresholds and sensitivities must be accepted."""
+    engine = SecurityScoringEngine(
+        ask_threshold=50,
+        deny_threshold=80,
+    )
+    assert engine.ask_threshold == 50.0
+    assert engine.deny_threshold == 80.0
