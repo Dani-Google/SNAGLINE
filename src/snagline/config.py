@@ -239,9 +239,16 @@ def _validated_horizon(cfg: Config) -> None:
         )
     if not cfg.max_window >= 1:
         raise ValueError(f"max_window must be >= 1; got {cfg.max_window!r}")
-    if not cfg.cusum_refit_every >= 0:
+    # Reject bool and non-integer types, like the neighbouring count validators
+    # (issue #985): ``True >= 0`` is true, so a bool used to pass and silently
+    # turned the refit cadence into every 1 sample.
+    if (
+        isinstance(cfg.cusum_refit_every, bool)
+        or not isinstance(cfg.cusum_refit_every, int)
+        or not cfg.cusum_refit_every >= 0
+    ):
         raise ValueError(
-            f"cusum_refit_every must be >= 0 (0 disables refits); "
+            f"cusum_refit_every must be an integer >= 0 (0 disables refits); "
             f"got {cfg.cusum_refit_every!r}"
         )
 
